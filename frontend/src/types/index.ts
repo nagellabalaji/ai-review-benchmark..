@@ -25,6 +25,7 @@ export interface GroundTruthFinding {
 export interface PullRequest {
   id: string;
   repo_url: string;
+  url?: string;
   repo_owner: string;
   repo_name: string;
   pr_number: number;
@@ -44,10 +45,12 @@ export interface ReviewerConfig {
   id: string;
   name: string;
   role_description: string;
+  description?: string;
   focus_areas: string[];
   system_prompt: string;
   model_name: string;
   temperature: number;
+  max_tokens?: number;
   enabled: boolean;
   color: string;
 }
@@ -61,6 +64,7 @@ export interface Finding {
   line_number: number;
   end_line?: number;
   code_snippet?: string;
+  evidence_snippet?: string;
   title: string;
   description: string;
   severity: FindingSeverity;
@@ -102,6 +106,7 @@ export interface BenchmarkOverallMetrics {
   total_unverified: number;
   average_precision: number;
   average_recall?: number;
+  average_f1_score?: number;
   average_execution_time_seconds: number;
   fastest_reviewer?: string;
   highest_precision_reviewer?: string;
@@ -111,11 +116,13 @@ export interface BenchmarkRun {
   id: string;
   pr_id: string;
   repo_url: string;
+  repo_owner?: string;
+  repo_name?: string;
   pr_number: number;
   pr_title: string;
   created_at: string;
-  reviewers_executed: string[];
-  execution_times: Record<string, number>;
+  reviewers_executed?: string[];
+  execution_times?: Record<string, number>;
   findings: Finding[];
   reviewer_metrics: Record<string, ReviewerMetrics>;
   overall_metrics: BenchmarkOverallMetrics;

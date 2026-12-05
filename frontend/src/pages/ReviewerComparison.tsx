@@ -53,7 +53,7 @@ export const ReviewerComparison: React.FC<ReviewerComparisonProps> = ({
   });
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-6 pb-12 max-w-7xl mx-auto">
       {/* Page Header */}
       <div>
         <h1 className="text-xl font-bold text-white tracking-tight font-mono uppercase">
@@ -167,9 +167,9 @@ export const ReviewerComparison: React.FC<ReviewerComparisonProps> = ({
                 <div className="text-[10px] font-mono text-gray-500 uppercase mb-1.5">
                   Severity Distribution
                 </div>
-                <div className="flex items-center space-x-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {['critical', 'high', 'medium', 'low', 'info'].map((sev) => {
-                    const cnt = m.severity_breakdown[sev] || 0;
+                    const cnt = (m.severity_breakdown || {})[sev] || 0;
                     if (cnt === 0) return null;
                     return (
                       <span
@@ -190,13 +190,13 @@ export const ReviewerComparison: React.FC<ReviewerComparisonProps> = ({
 
       {/* Visual Analytics */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="glass-card rounded-xl p-5 border border-gray-800">
+        <div className="min-w-0 glass-card rounded-xl p-5 border border-gray-800 overflow-hidden">
           <h3 className="text-sm font-semibold text-white font-mono uppercase tracking-wider mb-2">
             Verification Status Distribution
           </h3>
           <ComparisonChart metrics={reviewer_metrics} />
         </div>
-        <div className="glass-card rounded-xl p-5 border border-gray-800">
+        <div className="min-w-0 glass-card rounded-xl p-5 border border-gray-800 overflow-hidden">
           <h3 className="text-sm font-semibold text-white font-mono uppercase tracking-wider mb-2">
             Performance Radar Overlay
           </h3>
@@ -206,7 +206,7 @@ export const ReviewerComparison: React.FC<ReviewerComparisonProps> = ({
 
       {/* Filterable Findings Explorer */}
       <div className="glass-card rounded-xl border border-gray-800 overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-800 bg-[#121622] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-gray-800 bg-[#121622] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
               Findings Explorer ({filteredFindings.length})
@@ -217,7 +217,7 @@ export const ReviewerComparison: React.FC<ReviewerComparisonProps> = ({
           </div>
 
           {/* Filters */}
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={selectedReviewerFilter}
               onChange={(e) => setSelectedReviewerFilter(e.target.value)}
@@ -252,13 +252,13 @@ export const ReviewerComparison: React.FC<ReviewerComparisonProps> = ({
               onClick={() => onSelectFinding(f)}
               className="p-5 hover:bg-gray-800/40 cursor-pointer transition-colors space-y-2"
             >
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center space-x-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <Badge type="severity" value={f.severity} />
                   <Badge type="category" value={f.category} />
-                  <span className="text-xs font-bold text-white font-mono">{f.title}</span>
+                  <span className="text-xs font-bold text-white font-mono break-words">{f.title}</span>
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <span className="text-[11px] font-mono text-gray-400">{f.reviewer_name}</span>
                   <Badge type="status" value={f.verification_status} />
                 </div>

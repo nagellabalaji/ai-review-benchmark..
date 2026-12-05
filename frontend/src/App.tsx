@@ -8,7 +8,10 @@ import { FindingVerification } from './pages/FindingVerification';
 import { ProoflineReview } from './pages/ProoflineReview';
 import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
-import { api } from './services/api';
+import { api, isRemoteBackendConfigured, setStoredBackendUrl } from './services/api';
+import { Modal } from './components/Common/Modal';
+import { Badge } from './components/Common/Badge';
+import { CodeViewer } from './components/Common/CodeViewer';
 import {
   PullRequest,
   BenchmarkRun,
@@ -18,8 +21,47 @@ import {
   VerificationStatus,
 } from './types';
 
+const VALID_TABS = [
+  'dashboard',
+  'pr-analysis',
+  'comparison',
+  'verification',
+  'proofline-review',
+  'reports',
+  'settings',
+];
+
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  // Hash routing for 100% reliable refresh on GitHub Pages
+  const getInitialTab = (): string => {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      const h = window.location.hash.replace('#', '').trim();
+      if (VALID_TABS.includes(h)) return h;
+    }
+    return 'dashboard';
+  };
+
+  const [activeTab, setActiveTabState] = useState<string>(getInitialTab);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
+
+  const setActiveTab = (tab: string) => {
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined') {
+      window.location.hash = tab;
+    }
+  };
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const h = window.location.hash.replace('#', '').trim();
+      if (VALID_TABS.includes(h)) {
+        setActiveTabState(h);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   const [pullRequests, setPullRequests] = useState<PullRequest[]>([]);
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [reviewers, setReviewers] = useState<ReviewerConfig[]>([]);
@@ -32,6 +74,7 @@ export const App: React.FC = () => {
   const [isRunningBenchmark, setIsRunningBenchmark] = useState<boolean>(false);
   const [isFetchingPR, setIsFetchingPR] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [backendError, setBackendError] = useState<string | null>(null);
 
   // Initial Data Fetch
   useEffect(() => {
@@ -44,6 +87,7 @@ export const App: React.FC = () => {
   };
 
   const loadAllData = async () => {
+    setBackendError(null);
     try {
       const [prs, revs, runs, feedback] = await Promise.all([
         api.getPullRequests(),
@@ -57,15 +101,24 @@ export const App: React.FC = () => {
       setBenchmarkRuns(runs);
       setProoflineFeedback(feedback);
 
+      const activePrId = selectedPRId || (prs.length > 0 ? prs[0].id : '');
       if (prs.length > 0 && !selectedPRId) {
         setSelectedPRId(prs[0].id);
       }
 
       if (runs.length > 0) {
-        setActiveRun(runs[0]);
+        const match = runs.find((r) => r.pr_id === activePrId);
+        setActiveRun(match || runs[0]);
+      } else {
+        setActiveRun(undefined);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load initial data:', err);
+      if (isRemoteBackendConfigured()) {
+        setBackendError(err?.message || 'Unable to connect to configured FastAPI backend.');
+      } else {
+        setBackendError(err?.message || 'Failed to load benchmark data.');
+      }
     } finally {
       setLoading(false);
     }
@@ -75,20 +128,19 @@ export const App: React.FC = () => {
 
   const handleSelectPR = (id: string) => {
     setSelectedPRId(id);
-    // Find matching run for this PR if one exists
     const matchingRun = benchmarkRuns.find((r) => r.pr_id === id);
-    if (matchingRun) {
-      setActiveRun(matchingRun);
-    }
+    setActiveRun(matchingRun);
   };
 
   const handleRunBenchmark = async (prId: string, reviewerIds: string[]) => {
     setIsRunningBenchmark(true);
+    const targetPR = pullRequests.find((p) => p.id === prId) || currentPR;
     try {
       const newRun = await api.runBenchmark({
         pr_id: prId,
         reviewer_ids: reviewerIds,
         force_simulation: false,
+        prObject: targetPR,
       });
 
       setBenchmarkRuns((prev) => [newRun, ...prev.filter((r) => r.id !== newRun.id)]);
@@ -110,12 +162,12 @@ export const App: React.FC = () => {
   const handleFetchGitHubPR = async (url: string, prNumber?: number) => {
     setIsFetchingPR(true);
     try {
-      const fetchedPR = await api.fetchGitHubPR({ repo_url: url, pr_number: prNumber });
+      const fetchedPR = await api.fetchGitHubPR({ repo_url: url, pr_number: prNumber, pr_url: url });
       setPullRequests((prev) => [fetchedPR, ...prev.filter((p) => p.id !== fetchedPR.id)]);
       setSelectedPRId(fetchedPR.id);
-      showToast(`Fetched PR #${fetchedPR.pr_number}: ${fetchedPR.title}`);
+      showToast(`Loaded ${fetchedPR.repo_owner}/${fetchedPR.repo_name} (PR #${fetchedPR.pr_number})`);
     } catch (err: any) {
-      alert(`GitHub fetch failed: ${err.message}`);
+      alert(`GitHub Ingestion: ${err.message}`);
     } finally {
       setIsFetchingPR(false);
     }
@@ -129,7 +181,7 @@ export const App: React.FC = () => {
   ) => {
     if (!activeRun) return;
     try {
-      const updatedFinding = await api.updateFindingVerification(activeRun.id, findingId, {
+      await api.updateFindingVerification(activeRun.id, findingId, {
         verification_status: status,
         manual_notes: notes,
         verification_evidence: evidence,
@@ -171,16 +223,19 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         runCount={benchmarkRuns.length}
+        isOpenMobile={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden">
+      <div className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
         <Navbar
           currentPR={currentPR}
           activeRun={activeRun}
           onQuickBenchmark={handleQuickBenchmark}
           isRunningBenchmark={isRunningBenchmark}
           onRefresh={loadAllData}
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
         />
 
         {/* Toast Notification */}
@@ -191,71 +246,159 @@ export const App: React.FC = () => {
         )}
 
         {/* Scrollable View Container */}
-        <main className="flex-1 overflow-y-auto p-8">
-          {activeTab === 'dashboard' && (
-            <Dashboard
-              benchmarkRun={activeRun}
-              pullRequests={pullRequests}
-              selectedPRId={selectedPRId}
-              onSelectPR={handleSelectPR}
-              onSelectFinding={(f) => setSelectedFinding(f)}
-              onNavigateTab={(tab) => setActiveTab(tab)}
-            />
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8">
+          {backendError && (
+            <div className="mb-5 p-4 rounded-xl bg-rose-950/50 border border-rose-800/70 text-xs font-mono text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-w-7xl mx-auto">
+              <div>
+                <div className="font-bold text-rose-300 uppercase mb-0.5">Backend Connection Error</div>
+                <p className="text-rose-200/90">{backendError}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => setActiveTab('settings')}
+                  className="px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-white border border-rose-700"
+                >
+                  Open Settings
+                </button>
+                {isRemoteBackendConfigured() && (
+                  <button
+                    onClick={() => {
+                      setStoredBackendUrl('');
+                      loadAllData();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700"
+                  >
+                    Use Standalone Mode
+                  </button>
+                )}
+              </div>
+            </div>
           )}
 
-          {activeTab === 'pr-analysis' && (
-            <PRAnalysis
-              pullRequests={pullRequests}
-              currentPR={currentPR}
-              onSelectPR={handleSelectPR}
-              onFetchGitHubPR={handleFetchGitHubPR}
-              reviewers={reviewers}
-              onRunBenchmark={handleRunBenchmark}
-              isRunningBenchmark={isRunningBenchmark}
-              isFetchingPR={isFetchingPR}
-            />
-          )}
+          {loading ? (
+            <div className="py-20 text-center text-xs font-mono text-gray-400">
+              Loading benchmark workspace...
+            </div>
+          ) : (
+            <>
+              {activeTab === 'dashboard' && (
+                <Dashboard
+                  benchmarkRun={activeRun}
+                  pullRequests={pullRequests}
+                  selectedPRId={selectedPRId}
+                  onSelectPR={handleSelectPR}
+                  onSelectFinding={(f) => setSelectedFinding(f)}
+                  onNavigateTab={(tab) => setActiveTab(tab)}
+                  onRunSelectedPR={handleQuickBenchmark}
+                  isRunningBenchmark={isRunningBenchmark}
+                />
+              )}
 
-          {activeTab === 'comparison' && (
-            <ReviewerComparison
-              benchmarkRun={activeRun}
-              onSelectFinding={(f) => setSelectedFinding(f)}
-            />
-          )}
+              {activeTab === 'pr-analysis' && (
+                <PRAnalysis
+                  pullRequests={pullRequests}
+                  currentPR={currentPR}
+                  onSelectPR={handleSelectPR}
+                  onFetchGitHubPR={handleFetchGitHubPR}
+                  reviewers={reviewers}
+                  onRunBenchmark={handleRunBenchmark}
+                  isRunningBenchmark={isRunningBenchmark}
+                  isFetchingPR={isFetchingPR}
+                />
+              )}
 
-          {activeTab === 'verification' && (
-            <FindingVerification
-              benchmarkRun={activeRun}
-              currentPR={currentPR}
-              onUpdateFindingStatus={handleUpdateFindingStatus}
-              onSelectFinding={(f) => setSelectedFinding(f)}
-              selectedFinding={selectedFinding}
-              onCloseFindingModal={() => setSelectedFinding(null)}
-            />
-          )}
+              {activeTab === 'comparison' && (
+                <ReviewerComparison
+                  benchmarkRun={activeRun}
+                  onSelectFinding={(f) => setSelectedFinding(f)}
+                />
+              )}
 
-          {activeTab === 'proofline-review' && (
-            <ProoflineReview
-              feedbackItems={prooflineFeedback}
-              onUpdateFeedback={handleUpdateProoflineFeedback}
-            />
-          )}
+              {activeTab === 'verification' && (
+                <FindingVerification
+                  benchmarkRun={activeRun}
+                  currentPR={currentPR}
+                  onUpdateFindingStatus={handleUpdateFindingStatus}
+                  onSelectFinding={(f) => setSelectedFinding(f)}
+                />
+              )}
 
-          {activeTab === 'reports' && (
-            <Reports
-              benchmarkRuns={benchmarkRuns}
-              activeRunId={activeRun?.id}
-            />
-          )}
+              {activeTab === 'proofline-review' && (
+                <ProoflineReview
+                  feedbackItems={prooflineFeedback}
+                  onUpdateFeedback={handleUpdateProoflineFeedback}
+                />
+              )}
 
-          {activeTab === 'settings' && (
-            <Settings
-              reviewers={reviewers}
-              onSaveReviewer={handleSaveReviewer}
-            />
+              {activeTab === 'reports' && (
+                <Reports
+                  benchmarkRuns={benchmarkRuns}
+                  activeRunId={activeRun?.id}
+                />
+              )}
+
+              {activeTab === 'settings' && (
+                <Settings
+                  reviewers={reviewers}
+                  onSaveReviewer={handleSaveReviewer}
+                  onBackendChanged={loadAllData}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
+
+      {/* Global Finding Detail Modal (works across Dashboard, Comparison, and Verification views) */}
+      {selectedFinding && (
+        <Modal
+          isOpen={true}
+          onClose={() => setSelectedFinding(null)}
+          title={`Finding Detail: ${selectedFinding.title}`}
+          maxWidth="max-w-3xl"
+        >
+          <div className="space-y-4 font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge type="severity" value={selectedFinding.severity} />
+              <Badge type="category" value={selectedFinding.category} />
+              <Badge type="status" value={selectedFinding.verification_status} />
+              <span className="text-gray-400">Reviewer: {selectedFinding.reviewer_name}</span>
+            </div>
+
+            <div className="bg-[#0e121a] p-3 rounded-lg border border-gray-800 text-gray-300">
+              <div className="text-gray-500 uppercase text-[10px] mb-1">Issue Description</div>
+              <p className="leading-relaxed">{selectedFinding.description}</p>
+            </div>
+
+            {selectedFinding.suggested_fix && (
+              <div className="bg-indigo-950/20 p-3 rounded-lg border border-indigo-900/40 text-indigo-300">
+                <div className="text-gray-500 uppercase text-[10px] mb-1">Suggested Fix</div>
+                <p className="leading-relaxed">{selectedFinding.suggested_fix}</p>
+              </div>
+            )}
+
+            {(selectedFinding.code_snippet || selectedFinding.evidence_snippet) && (
+              <div>
+                <div className="text-gray-400 uppercase text-[10px] mb-1">
+                  Code Context ({selectedFinding.file_path}:{selectedFinding.line_number})
+                </div>
+                <CodeViewer
+                  code={selectedFinding.code_snippet || selectedFinding.evidence_snippet || ''}
+                  filename={selectedFinding.file_path}
+                  highlightLine={selectedFinding.line_number}
+                />
+              </div>
+            )}
+
+            {selectedFinding.verification_evidence && (
+              <div className="bg-[#0d121c] p-3 rounded-lg border border-emerald-900/40 text-emerald-300">
+                <div className="text-gray-500 uppercase text-[10px] mb-1">Verification Evidence</div>
+                <p className="leading-relaxed">{selectedFinding.verification_evidence}</p>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

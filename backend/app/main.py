@@ -28,11 +28,11 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# CORS Middleware for React frontend
+# CORS Middleware for local and separately hosted React frontends (e.g. GitHub Pages)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

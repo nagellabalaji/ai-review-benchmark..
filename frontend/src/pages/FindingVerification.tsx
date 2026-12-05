@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { BenchmarkRun, Finding, PullRequest, VerificationStatus } from '../types';
 import { Badge } from '../components/Common/Badge';
-import { CodeViewer } from '../components/Common/CodeViewer';
 import { Modal } from '../components/Common/Modal';
 
 interface FindingVerificationProps {
@@ -25,8 +24,6 @@ interface FindingVerificationProps {
     evidence?: string
   ) => Promise<void>;
   onSelectFinding: (finding: Finding) => void;
-  selectedFinding?: Finding | null;
-  onCloseFindingModal: () => void;
 }
 
 export const FindingVerification: React.FC<FindingVerificationProps> = ({
@@ -34,8 +31,6 @@ export const FindingVerification: React.FC<FindingVerificationProps> = ({
   currentPR,
   onUpdateFindingStatus,
   onSelectFinding,
-  selectedFinding,
-  onCloseFindingModal,
 }) => {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [editingFinding, setEditingFinding] = useState<Finding | null>(null);
@@ -154,12 +149,12 @@ export const FindingVerification: React.FC<FindingVerificationProps> = ({
 
       {/* Verification Ledger Table */}
       <div className="glass-card rounded-xl border border-gray-800 overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-800 bg-[#121622] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-gray-800 bg-[#121622] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-white font-mono uppercase tracking-wider">
             Verification Ledger ({filteredFindings.length} Items)
           </h3>
           <span className="text-[11px] font-mono text-gray-500">
-            Click 'Manual Audit' to override status with human verification notes
+            Click &apos;Audit&apos; to override status with human verification notes
           </span>
         </div>
 
@@ -171,12 +166,12 @@ export const FindingVerification: React.FC<FindingVerificationProps> = ({
               className="p-5 hover:bg-gray-800/40 cursor-pointer transition-colors space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <Badge type="severity" value={f.severity} />
                   <Badge type="category" value={f.category} />
-                  <span className="text-xs font-bold text-white font-mono">{f.title}</span>
+                  <span className="text-xs font-bold text-white font-mono break-words">{f.title}</span>
                 </div>
-                <div className="flex items-center space-x-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
                   <span className="text-xs font-mono text-gray-400">{f.reviewer_name}</span>
                   <Badge type="status" value={f.verification_status} />
                   <button
@@ -297,57 +292,6 @@ export const FindingVerification: React.FC<FindingVerificationProps> = ({
                 {isSaving ? 'Saving...' : 'Save Audit Decision'}
               </button>
             </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* Finding Detail Inspection Drawer/Modal */}
-      {selectedFinding && (
-        <Modal
-          isOpen={true}
-          onClose={onCloseFindingModal}
-          title={`Finding Detail: ${selectedFinding.title}`}
-          maxWidth="max-w-3xl"
-        >
-          <div className="space-y-4 font-mono text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge type="severity" value={selectedFinding.severity} />
-              <Badge type="category" value={selectedFinding.category} />
-              <Badge type="status" value={selectedFinding.verification_status} />
-              <span className="text-gray-400">Reviewer: {selectedFinding.reviewer_name}</span>
-            </div>
-
-            <div className="bg-[#0e121a] p-3 rounded-lg border border-gray-800 text-gray-300">
-              <div className="text-gray-500 uppercase text-[10px] mb-1">Issue Description</div>
-              <p>{selectedFinding.description}</p>
-            </div>
-
-            {selectedFinding.suggested_fix && (
-              <div className="bg-indigo-950/20 p-3 rounded-lg border border-indigo-900/40 text-indigo-300">
-                <div className="text-gray-500 uppercase text-[10px] mb-1">Suggested Fix</div>
-                <p>{selectedFinding.suggested_fix}</p>
-              </div>
-            )}
-
-            {selectedFinding.code_snippet && (
-              <div>
-                <div className="text-gray-400 uppercase text-[10px] mb-1">
-                  Code Context ({selectedFinding.file_path}:{selectedFinding.line_number})
-                </div>
-                <CodeViewer
-                  code={selectedFinding.code_snippet}
-                  filename={selectedFinding.file_path}
-                  highlightLine={selectedFinding.line_number}
-                />
-              </div>
-            )}
-
-            {selectedFinding.verification_evidence && (
-              <div className="bg-[#0d121c] p-3 rounded-lg border border-emerald-900/40 text-emerald-300">
-                <div className="text-gray-500 uppercase text-[10px] mb-1">Verification Evidence</div>
-                <p>{selectedFinding.verification_evidence}</p>
-              </div>
-            )}
           </div>
         </Modal>
       )}

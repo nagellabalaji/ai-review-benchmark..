@@ -33,7 +33,7 @@ export const ProoflineReview: React.FC<ProoflineReviewProps> = ({
   });
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 pb-12 font-sans max-w-7xl mx-auto">
       {/* Header Banner */}
       <div className="glass-card rounded-2xl p-6 border border-indigo-900/60 bg-gradient-to-r from-[#101426] to-[#0c0f1d]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -84,7 +84,7 @@ export const ProoflineReview: React.FC<ProoflineReviewProps> = ({
 
       {/* Filter Tabs */}
       <div className="flex items-center justify-between">
-        <div className="flex space-x-2">
+        <div className="flex flex-wrap gap-2">
           {['all', 'accepted', 'rejected'].map((dec) => (
             <button
               key={dec}
@@ -161,11 +161,11 @@ export const ProoflineReview: React.FC<ProoflineReviewProps> = ({
               </div>
 
               {/* Validation Result */}
-              <div className="p-2.5 rounded bg-[#090c13] border border-gray-800/80 text-[11px] font-mono text-gray-400 flex items-center justify-between">
+              <div className="p-2.5 rounded bg-[#090c13] border border-gray-800/80 text-[11px] font-mono text-gray-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span>
                   <strong className="text-gray-300">Validation Proof:</strong> {item.validation_results}
                 </span>
-                <span className="text-emerald-400 font-bold">VERIFIED</span>
+                <span className="text-emerald-400 font-bold shrink-0">VERIFIED</span>
               </div>
             </div>
           );

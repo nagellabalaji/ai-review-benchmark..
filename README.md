@@ -102,6 +102,13 @@ HOST=0.0.0.0
 
 ---
 
+## 🌐 Public Deployment (GitHub Pages)
+
+- **Live Frontend URL:** [https://nagellabalaji.github.io/ai-review-benchmark../](https://nagellabalaji.github.io/ai-review-benchmark../)
+- **Standalone Mode:** By default on GitHub Pages, the frontend operates in standalone mode with no `localhost` dependency—curated demonstration datasets (`DEMONSTRATION DATASET`) work offline, and any public GitHub repository or PR can be fetched client-side via the GitHub REST API (`LIVE GITHUB PR / REPO`) with hash routing (`/#dashboard`, `/#comparison`, etc.) plus `404.html` fallback support.
+
+---
+
 ## 🚀 5. Running the Application
 
 ### Option A: Local Execution (Single Command Serves Frontend + Backend)
@@ -132,6 +139,26 @@ FastAPI Interactive Swagger Docs: **`http://localhost:8000/docs`**
 docker-compose up --build
 ```
 Access the application at **`http://localhost:8000`**.
+
+### Option C: Deploying the FastAPI Backend Separately (for GitHub Pages Frontend)
+
+To connect the public GitHub Pages UI to live OpenAI LLM reviews, full Python `ast` verification, and authenticated GitHub API rate limits (5,000 req/hr):
+
+1. **Deploy the Backend Container or Python Service** (Render, Railway, Fly.io, or Cloud Run):
+   - Use the root [`Dockerfile`](Dockerfile) or run:
+     ```bash
+     PYTHONPATH=backend uvicorn app.main:app --host 0.0.0.0 --port $PORT
+     ```
+   - Set environment variables on your host:
+     - `OPENAI_API_KEY` (optional, enables live LLM evaluation)
+     - `GITHUB_TOKEN` (recommended, increases GitHub API limit to 5,000 req/hr)
+     - `EXECUTION_MODE=auto`
+   - Ensure the service URL uses **HTTPS** (required when accessed from `https://nagellabalaji.github.io`). FastAPI's `CORSMiddleware` is configured in `backend/app/main.py` for cross-origin browser requests.
+   - Verify the backend health endpoint returns HTTP 200: `GET https://<your-backend-host>/api/health`.
+
+2. **Connect the GitHub Pages Frontend**:
+   - **Runtime (Recommended):** Open the live app -> **Settings & Models** (`/#settings`) -> **FastAPI Backend Connection**, enter `https://<your-backend-host>`, and click **Save & Connect**. The endpoint is persisted in `localStorage` (`ai_benchmark_backend_url`) and can be cleared anytime with **Reset**.
+   - **Build-Time (Optional):** Set `VITE_API_BASE_URL=https://<your-backend-host>` before running `npm run build` in `frontend/`.
 
 ---
 

@@ -61,9 +61,9 @@ export const Reports: React.FC<ReportsProps> = ({ benchmarkRuns, activeRunId }) 
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 pb-12 font-sans max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-white tracking-tight font-mono uppercase">
             Benchmark Reports & Export
@@ -74,12 +74,12 @@ export const Reports: React.FC<ReportsProps> = ({ benchmarkRuns, activeRunId }) 
         </div>
 
         {/* Actions */}
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {benchmarkRuns.length > 0 && (
             <select
               value={selectedRunId}
               onChange={(e) => setSelectedRunId(e.target.value)}
-              className="bg-[#121622] border border-gray-700 rounded-lg px-3 py-1.5 text-xs font-mono text-gray-200 focus:outline-none"
+              className="bg-[#121622] border border-gray-700 rounded-lg px-3 py-1.5 text-xs font-mono text-gray-200 focus:outline-none max-w-full sm:max-w-xs truncate"
             >
               {benchmarkRuns.map((r) => (
                 <option key={r.id} value={r.id}>

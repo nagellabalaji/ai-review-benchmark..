@@ -34,12 +34,12 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({ metrics }) => 
   }
 
   return (
-    <div className="h-72 w-full">
+    <div className="h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
+        <BarChart data={data} margin={{ top: 16, right: 16, left: -12, bottom: 5 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
-          <XAxis dataKey="name" stroke="#6b7280" tick={{ fill: '#9ca3af', fontSize: 12 }} />
-          <YAxis stroke="#6b7280" tick={{ fill: '#9ca3af', fontSize: 12 }} />
+          <XAxis dataKey="name" stroke="#6b7280" tick={{ fill: '#9ca3af', fontSize: 11 }} />
+          <YAxis stroke="#6b7280" tick={{ fill: '#9ca3af', fontSize: 11 }} allowDecimals={false} />
           <Tooltip
             contentStyle={{
               backgroundColor: '#111827',
